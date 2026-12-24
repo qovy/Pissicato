@@ -1,0 +1,175 @@
+/* Songs from the internet.
+   1. Audius: an open music catalogue with a public API. Full songs, and the
+      equaliser works on them.
+   2. Links from YouTube, SoundCloud and Spotify, played by those services' own
+      official embedded players. Their audio can't be touched by other apps, so
+      the equaliser does not apply. Nothing is ever downloaded or ripped.
+   Nothing here runs until you open Discover or play an online song. */
+(function (P) {
+  'use strict';
+  P.visit = new Map(); // online songs you're playing but haven't added
+  P.get = (id) => P.tracks.get(id) || P.visit.get(id);
+  P.has = (id) => P.tracks.has(id) || P.visit.has(id);
+  P.isLink = (t) => !!(t && ['yt', 'sc', 'sp'].includes(t.src));
+  P.isOnline = (t) => !!(t && t.src);
+  P.SOURCES = { audius: 'Audius', yt: 'YouTube', sc: 'SoundCloud', sp: 'Spotify' };
+  P.blank = (x) => ({ artist: '', albumArtist: '', album: '', track: 0, disc: 0, year: 0, genre: '', lyrics: '', art: null, rg: null, dur: 0, size: 0, type: '', added: Date.now(), plays: 0, last: 0, fav: false, key: x.id, ...x });
+  P.look = (t) => { if (!P.has(t.id)) P.visit.set(t.id, t); return P.get(t.id); };
+  P.keep = async (list) => { // add online songs to the library
+    const fresh = list.filter((t) => !P.tracks.has(t.id)); if (!fresh.length) return 0;
+    fresh.forEach((t) => { t.added = Date.now(); P.tracks.set(t.id, t); P.visit.delete(t.id); });
+    await P.db.put({ tracks: fresh.map((t) => [t.id, t]) }); P.emit('library'); return fresh.length;
+  };
+
+  /* ---------- Audius ---------- */
+  const BASE = 'https://api.audius.co/v1', cache = new Map(); let stopped = '';
+  const q = (path, params = {}) => {
+    const u = new URL(BASE + path); for (const k in params) if (params[k]) u.searchParams.set(k, params[k]);
+    if (P.S.audiusKey) u.searchParams.set('api_key', P.S.audiusKey); else u.searchParams.set('app_name', 'web-player');
+    return u.href;
+  };
+  async function ask(path, params) {
+    if (stopped) throw new Error(stopped);
+    const url = q(path, params), hit = cache.get(url); if (hit && Date.now() - hit.at < 6e5) return hit.data;
+    let r; try { r = await fetch(url, { headers: { Accept: 'application/json' }, referrerPolicy: 'strict-origin' }); } catch (e) { throw new Error(navigator.onLine === false ? 'You are offline' : 'Could not reach Audius'); }
+    if ([401, 403, 429, 451].includes(r.status)) { // told to stop: stop, no retries until the app is reopened
+      stopped = r.status === 429 ? 'Audius asked us to slow down. Reopen the app later to try again.' : 'Audius refused the request. It may need a free API key (Settings, Online music).';
+      throw new Error(stopped);
+    }
+    if (!r.ok) throw new Error('Audius had a problem (' + r.status + ')');
+    const data = (await r.json()).data || []; cache.set(url, { at: Date.now(), data }); return data;
+  }
+  P.audiusReset = () => { stopped = ''; cache.clear(); };
+  const https = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : null);
+  const fromAudius = (d) => P.blank({
+    id: 'au:' + d.id, src: 'audius', ref: String(d.id), title: String(d.title || 'Untitled'), artist: String((d.user && d.user.name) || ''), genre: String(d.genre || ''),
+    artUrl: https(d.artwork && (d.artwork['480x480'] || d.artwork['150x150'])), dur: +d.duration || 0, year: parseInt(d.release_date, 10) || 0,
+    link: d.permalink ? 'https://audius.co' + String(d.permalink).replace(/^https?:\/\/[^/]+/, '') : null,
+  });
+  const usable = (d) => d && d.id && d.is_streamable !== false && !d.is_delete && !(d.access && d.access.stream === false);
+  P.GENRES = ['Electronic', 'Hip-Hop/Rap', 'Pop', 'R&B/Soul', 'Rock', 'Alternative', 'Lo-Fi', 'House', 'Techno', 'Drum & Bass', 'Trap', 'Ambient', 'Jazz', 'Classical', 'Acoustic', 'Folk', 'Metal', 'Reggae', 'Latin', 'World', 'Soundtrack'];
+  P.audius = {
+    trending: async (genre, time = 'week') => (await ask('/tracks/trending', { genre, time })).filter(usable).map(fromAudius),
+    search: async (query) => (await ask('/tracks/search', { query })).filter(usable).map(fromAudius),
+    lists: async (query) => (await ask(query ? '/playlists/search' : '/playlists/trending', { query })).filter((d) => d && d.id).slice(0, 24)
+      .map((d) => ({ id: String(d.id), name: String(d.playlist_name || 'Playlist'), by: String((d.user && d.user.name) || ''), art: https(d.artwork && (d.artwork['480x480'] || d.artwork['150x150'])) })),
+    listTracks: async (id) => (await ask(`/playlists/${encodeURIComponent(id)}/tracks`)).filter(usable).map(fromAudius),
+  };
+  P.streamUrl = (t) => q(`/tracks/${encodeURIComponent(t.ref)}/stream`);
+
+  /* ---------- links ---------- */
+  P.parseLink = (raw) => {
+    const s = String(raw || '').trim(); let m;
+    if ((m = s.match(/^spotify:(track|album|playlist|episode|show):([A-Za-z0-9]{10,40})$/))) return sp(m[1], m[2]);
+    const found = s.match(/https?:\/\/[^\s"<>]+/); let u; try { u = new URL(found ? found[0] : 'https://' + s); } catch (e) { return null; }
+    const h = u.hostname.replace(/^(www|m|music)\./, ''), id = (x) => /^[\w-]{11}$/.test(x || '');
+    if (h === 'youtu.be' || h === 'youtube.com' || h === 'youtube-nocookie.com') {
+      const parts = u.pathname.split('/'), v = h === 'youtu.be' ? parts[1] : u.searchParams.get('v') || (/^(shorts|embed|live)$/.test(parts[1]) ? parts[2] : ''), l = u.searchParams.get('list');
+      if (id(v)) return P.blank({ id: 'yt:' + v, src: 'yt', ref: v, title: 'YouTube video', link: 'https://www.youtube.com/watch?v=' + v, artUrl: `https://i.ytimg.com/vi/${v}/mqdefault.jpg` });
+      if (/^[\w-]{10,60}$/.test(l || '')) return P.blank({ id: 'yt:list:' + l, src: 'yt', ref: l, many: true, title: 'YouTube playlist', link: 'https://www.youtube.com/playlist?list=' + l });
+      return null;
+    }
+    if (h === 'open.spotify.com' && (m = u.pathname.match(/\/(track|album|playlist|episode|show)\/([A-Za-z0-9]{10,40})/))) return sp(m[1], m[2]);
+    if ((h === 'soundcloud.com' && u.pathname.split('/').filter(Boolean).length >= 2) || (h === 'on.soundcloud.com' && u.pathname.length > 2)) {
+      const link = 'https://' + h + u.pathname.replace(/\/$/, ''), words = u.pathname.split('/').filter(Boolean).pop().replace(/[-_]+/g, ' ');
+      return P.blank({ id: 'sc:' + link.replace(/^https:\/\//, ''), src: 'sc', ref: link, many: /\/sets\//.test(link), title: h === 'on.soundcloud.com' ? 'SoundCloud track' : words[0].toUpperCase() + words.slice(1), link });
+    }
+    return null;
+  };
+  const sp = (kind, id) => P.blank({ id: `sp:${kind}:${id}`, src: 'sp', ref: `spotify:${kind}:${id}`, many: /album|playlist|show/.test(kind), title: 'Spotify ' + kind, link: `https://open.spotify.com/${kind}/${id}` });
+  /* Ask the service for the title and cover (its public "oEmbed" address). One try, no retry. */
+  P.describeLink = async (t) => {
+    const ep = { yt: 'https://www.youtube.com/oembed', sc: 'https://soundcloud.com/oembed', sp: 'https://open.spotify.com/oembed' }[t.src];
+    try {
+      const r = await fetch(`${ep}?format=json&url=${encodeURIComponent(t.link)}`); if (!r.ok) return t;
+      const d = await r.json(); if (d.title) t.title = String(d.title); if (d.author_name) t.artist = String(d.author_name);
+      if (t.src === 'sc' && t.artist) t.title = t.title.replace(new RegExp(' by ' + t.artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), '');
+      t.artUrl = https(d.thumbnail_url) || t.artUrl;
+    } catch (e) { /* the player fills in the title later */ }
+    return t;
+  };
+
+  /* ---------- official embedded players ---------- */
+  const X = (P.embed = { t: null, pos: 0, dur: 0, playing: false, api: null, box: true });
+  const scripts = {};
+  const script = (src, ready) => (scripts[src] = scripts[src] || new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    s.onerror = () => { delete scripts[src]; s.remove(); no(new Error('That player could not be loaded. Check your connection.')); };
+    ready(ok, s); document.head.append(s);
+  }));
+  const box = () => P.$('#embed-slot');
+  let run = 0, poll = 0;
+  X.stop = () => {
+    run++; clearInterval(poll); const a = X.api; X.api = null; X.t = null; X.playing = false; X.pos = X.dur = 0;
+    if (a && a.kill) try { a.kill(); } catch (e) { /* already gone */ }
+    box() && box().replaceChildren(); P.emit('embed', null);
+  };
+  const state = (my, playing) => { if (my !== run) return; X.playing = playing; P.emit('embed:state', playing); };
+  const learn = (t, title, artist, dur, art) => {
+    let ch = false; if (title && /^(YouTube|Spotify|SoundCloud) /.test(t.title)) { t.title = title; ch = true; }
+    if (artist && !t.artist) { t.artist = artist; ch = true; } if (dur > 0 && !t.dur) { t.dur = dur; ch = true; } if (art && !t.artUrl) { t.artUrl = https(art); ch = true; }
+    if (ch) { P.saveTrack(t); P.emit('track-info', t); }
+  };
+  const makers = {
+    async yt(t, my, at) {
+      if (location.protocol === 'file:') throw new Error('YouTube only plays when the app is opened from a web address (see README)');
+      await script('https://www.youtube.com/iframe_api', (ok) => { window.onYouTubeIframeAPIReady = ok; }); if (my !== run) return;
+      const el = document.createElement('div'); box().replaceChildren(el);
+      let p; const vars = { autoplay: 1, playsinline: 1, rel: 0, start: Math.floor(at) || undefined }; if (t.many) Object.assign(vars, { listType: 'playlist', list: t.ref });
+      p = new window.YT.Player(el, {
+        width: '100%', height: '100%', videoId: t.many ? undefined : t.ref, playerVars: vars,
+        events: {
+          onReady: () => { if (my !== run) return; X.api = api; p.playVideo(); },
+          onStateChange: (e) => {
+            if (my !== run) return;
+            if (e.data === 1) { X.dur = p.getDuration(); const d = p.getVideoData && p.getVideoData(); if (d && !t.many) learn(t, d.title, d.author, X.dur); state(my, true); }
+            if (e.data === 2) state(my, false);
+            if (e.data === 0 && (!t.many || p.getPlaylistIndex() >= (p.getPlaylist() || []).length - 1)) P.emit('embed:end');
+          },
+          onError: (e) => my === run && P.emit('embed:error', [101, 150].includes(e.data) ? 'The owner only allows this video on YouTube itself' : e.data === 100 ? 'This video no longer exists' : 'YouTube could not play this'),
+        },
+      });
+      const api = { play: () => p.playVideo(), pause: () => p.pauseVideo(), seek: (s) => p.seekTo(s, true), kill: () => p.destroy() };
+      poll = setInterval(() => { if (X.playing && p.getCurrentTime) { X.pos = p.getCurrentTime(); P.emit('tick'); } }, 500); // local read, no network
+    },
+    async sc(t, my, at) {
+      await script('https://w.soundcloud.com/player/api.js', (ok, s) => { s.onload = ok; }); if (my !== run) return;
+      const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media'; f.title = 'SoundCloud player';
+      f.src = 'https://w.soundcloud.com/player/?' + new URLSearchParams({ url: t.ref, auto_play: 'true', visual: 'true', show_comments: 'false', hide_related: 'true' });
+      box().replaceChildren(f); const w = window.SC.Widget(f), ev = window.SC.Widget.Events;
+      w.bind(ev.READY, () => { if (my !== run) return; X.api = { play: () => w.play(), pause: () => w.pause(), seek: (s) => w.seekTo(s * 1000) }; if (at) w.seekTo(at * 1000); });
+      w.bind(ev.PLAY, () => { state(my, true); w.getDuration((d) => { if (my === run) X.dur = d / 1000; }); w.getCurrentSound((s) => s && my === run && !t.many && learn(t, s.title, s.user && s.user.username, s.duration / 1000, s.artwork_url)); });
+      w.bind(ev.PAUSE, () => state(my, false));
+      w.bind(ev.PLAY_PROGRESS, (e) => { if (my === run) { X.pos = e.currentPosition / 1000; P.emit('tick'); } });
+      w.bind(ev.FINISH, () => { if (my !== run) return; if (!t.many) return P.emit('embed:end'); w.getSounds((l) => w.getCurrentSoundIndex((i) => my === run && i >= l.length - 1 && P.emit('embed:end'))); });
+      w.bind(ev.ERROR, () => my === run && P.emit('embed:error', 'SoundCloud could not play this'));
+    },
+    async sp(t, my, at) {
+      if (!t.many && P.spotify.usable()) { // Premium: full songs inside the app, no visible Spotify box
+        X.box = false; P.emit('embed', t);
+        try {
+          const c = await P.spotify.start(t, at, { state: (on, pos, dur) => { if (my !== run) return; X.pos = pos; X.dur = dur; if (on !== X.playing) state(my, on); P.emit('tick'); }, end: () => my === run && P.emit('embed:end') });
+          if (my !== run) return c.kill(); X.api = c; poll = setInterval(() => { if (X.playing) { X.pos = c.now(); P.emit('tick'); } }, 500); return;
+        } catch (e) { if (my !== run) return; if (e.message !== 'premium') throw e; P.toast('Full Spotify songs need Premium. Using the small Spotify player.'); X.box = true; P.emit('embed', t); }
+      }
+      const api = await script('https://open.spotify.com/embed/iframe-api/v1', (ok) => { window.onSpotifyIframeApiReady = ok; }); if (my !== run) return;
+      const el = document.createElement('div'); box().replaceChildren(el); let near = false;
+      api.createController(el, { uri: t.ref, width: '100%', height: '100%' }, (c) => {
+        if (my !== run) return c.destroy();
+        X.api = { play: () => c.resume(), pause: () => c.pause(), seek: (s) => c.seek(s), kill: () => c.destroy() };
+        c.addListener('ready', () => { if (my !== run) return; c.play(); if (at) c.seek(at); });
+        c.addListener('playback_update', (e) => {
+          if (my !== run) return; const d = e.data; X.pos = d.position / 1000; X.dur = d.duration / 1000;
+          if (!t.many) learn(t, '', '', X.dur > 31 ? X.dur : 0);
+          if (d.isPaused === X.playing && !d.isBuffering) state(my, !d.isPaused); P.emit('tick');
+          if (!t.many && near && d.isPaused && (X.pos < 1 || X.dur - X.pos < 1.2)) { near = false; P.emit('embed:end'); return; }
+          near = X.dur > 0 && X.dur - X.pos < 2.5;
+        });
+      });
+    },
+  };
+  X.load = async (t, at = 0) => {
+    X.stop(); const my = run; X.t = t; X.box = true; X.dur = t.dur; X.pos = at; P.emit('embed', t);
+    try { await makers[t.src](t, my, at); } catch (e) { if (my === run) P.emit('embed:error', e.message); }
+  };
+})(window.Pz = window.Pz || {});
