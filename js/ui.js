@@ -3,6 +3,16 @@
   'use strict';
   const { $, $$, h, icon } = P, root = document.documentElement;
 
+  /* iPhone Home Screen apps get a page height that misses the status bar's share */
+  P.height = () => innerHeight;
+  const measure = () => {
+    const home = navigator.standalone === true, gap = home && innerHeight > innerWidth ? screen.height - innerHeight : 0, short = gap > 0 && gap <= 100;
+    root.classList.toggle('home', home); root.classList.toggle('tall-page', short); root.style.setProperty('--app-h', (short ? screen.height : innerHeight) + 'px'); P.height = () => (short ? screen.height : innerHeight);
+  };
+  measure(); for (const ev of ['resize', 'pageshow', 'load', 'orientationchange']) addEventListener(ev, measure);
+  for (const ms of [50, 250, 1000]) setTimeout(measure, ms); // the first answer can come before the screen has settled
+  document.addEventListener('visibilitychange', measure);
+
   /* ---------- look ---------- */
   const TONES = { graphite: '#161618', midnight: '#0c1017', pine: '#0c1311', plum: '#150f14', black: '#000000' };
   P.TONES = TONES;
@@ -73,7 +83,7 @@
       if (e.key === 'Tab') { const f = $$('button,input,select,textarea,a[href],[tabindex="0"]', card).filter((x) => !x.disabled && x.offsetParent); if (!f.length) return; const a = document.activeElement; if (e.shiftKey && (a === f[0] || a === card)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
     };
     addEventListener('keydown', key, true); wrap.addEventListener('click', (e) => e.target === wrap && api.close()); wrap.append(card); $('#layers').append(wrap);
-    if (at && wide) { wrap.classList.add('pop'); const r = card.getBoundingClientRect(); card.style.left = P.clamp(at.x - r.width + 20, 12, innerWidth - r.width - 12) + 'px'; card.style.top = P.clamp(at.y + 8, 12, Math.max(12, innerHeight - r.height - 12)) + 'px'; }
+    if (at && wide) { wrap.classList.add('pop'); const r = card.getBoundingClientRect(); card.style.left = P.clamp(at.x - r.width + 20, 12, innerWidth - r.width - 12) + 'px'; card.style.top = P.clamp(at.y + 8, 12, Math.max(12, P.height() - r.height - 12)) + 'px'; }
     else P.dragDown($('.grab', card), card, () => api.close());
     card.offsetWidth; wrap.classList.add('in'); card.focus({ preventScroll: true }); return api;
   };

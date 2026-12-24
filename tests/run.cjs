@@ -86,6 +86,14 @@ const groups = {
     await page.evaluate(() => Pz.go('library')); await page.click('#nav [data-tab=settings]'); ok('settings screen still opens', await page.isVisible('text=Export library with songs'));
   },
 
+  async iphone({ browser, base }) { // imitates the short height iOS reports to Home Screen apps
+    const c = await browser.newContext({ viewport: { width: 393, height: 793 }, screen: { width: 393, height: 852 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }); await c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true })); await c.route((u) => u.hostname !== '127.0.0.1' && /^http/.test(u.protocol), (r) => r.abort());
+    const p = await c.newPage(); p.setDefaultTimeout(7000); await p.goto(base); await p.waitForFunction(() => window.Pz && Pz.booted); await sleep(1200); const box = (s) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; }, s);
+    let n = await box('#nav'); ok('dock sits at the real bottom', near(n.bottom, 840, 1), n); await p.evaluate(() => { const t = Pz.look(Pz.parseLink('https://youtu.be/dQw4w9WgXcQ')); Pz.q.items = [{ k: '1', id: t.id }]; Pz.q.i = 0; Pz.emit('track'); }); await sleep(800);
+    const m = await box('#mini'), last = await box('.empty .btn:last-child'); ok('mini player sits on the dock', near(m.bottom, n.top - 8, 1), m); ok('buttons are not covered by the player', last.bottom <= m.top, [last.bottom, m.top]); await p.click('.m-open'); await sleep(1200); const np = await box('#np'), tools = await box('.np-tools'); ok('full player fills the whole screen', near(np.height, 852, 1) && tools.bottom > 790 && tools.bottom <= 852, [np, tools]); await c.close();
+    const d = await browser.newContext({ viewport: { width: 393, height: 700 }, screen: { width: 393, height: 852 } }), q = await d.newPage(); await q.goto(base); await q.waitForFunction(() => window.Pz && Pz.booted); ok('ordinary browser tabs are left alone', await q.evaluate(() => !document.documentElement.classList.contains('tall-page'))); await d.close();
+  },
+
   async online({ page, ctx, base, log }) {
     let hits = 0, mode = 200; const T = (i) => ({ id: 'T' + i, title: 'Net ' + i, user: { name: 'Artist ' + i }, duration: 6, genre: 'House', permalink: '/a/net-' + i, artwork: {}, is_streamable: i !== 3 }), wav = tone(500), cors = { 'access-control-allow-origin': '*' };
     await ctx.route('https://api.audius.co/**', (r) => { const u = new URL(r.request().url()); hits++; if (mode !== 200) return r.fulfill({ status: mode, headers: cors, body: '' }); if (u.pathname.endsWith('/stream')) return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'audio/wav' }, body: wav }); if (/playlists\/(trending|search)/.test(u.pathname)) return r.fulfill({ headers: cors, json: { data: [{ id: 'P1', playlist_name: 'Best', user: { name: 'DJ' } }] } }); return r.fulfill({ headers: cors, json: { data: [1, 2, 3].map(T) } }); });
@@ -133,7 +141,7 @@ async function one(name) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: name === 'look' ? 'allow' : 'block', acceptDownloads: true });
   await ctx.route((u) => /^https?:/.test(u.protocol) && u.hostname !== '127.0.0.1', (r) => r.abort()); // never reach the internet
   const page = await ctx.newPage(); page.setDefaultTimeout(7000); page.on('pageerror', (e) => log.push(e.stack));
-  console.log('\n' + name); try { await page.goto(base); await page.waitForFunction(() => window.Pz && Pz.booted); const demo = async () => { await page.evaluate(() => Pz.loadDemo()); await page.waitForFunction(() => Pz.tracks.size === 3); await sleep(500); }; await groups[name]({ page, ctx, base, tmp, demo, log }); ok('no script errors', !log.length, log); } catch (e) { ok('finished without crashing', false, e.message.slice(0, 600)); }
+  console.log('\n' + name); try { await page.goto(base); await page.waitForFunction(() => window.Pz && Pz.booted); const demo = async () => { await page.evaluate(() => Pz.loadDemo()); await page.waitForFunction(() => Pz.tracks.size === 3); await sleep(500); }; await groups[name]({ page, ctx, browser: b, base, tmp, demo, log }); ok('no script errors', !log.length, log); } catch (e) { ok('finished without crashing', false, e.message.slice(0, 600)); }
   await b.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exitCode = bad ? 1 : 0;
 }
 if (process.argv[2]) one(process.argv[2]);

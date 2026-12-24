@@ -43,7 +43,7 @@
   /* ---------- opening: the mini player grows into the full screen ---------- */
   const measure = () => { const m = $('#mini').getBoundingClientRect(), a = ui.mArt.getBoundingClientRect(); ui.art.style.transform = ''; const b = ui.art.getBoundingClientRect(); box = { m, a, b }; };
   const step = (p) => {
-    NP.p = p; const n = $('#np'), { m, a, b } = box, q = P.clamp(p, 0, 1), k = 1 - q, W = innerWidth, H = innerHeight;
+    NP.p = p; const n = $('#np'), { m, a, b } = box, q = P.clamp(p, 0, 1), k = 1 - q, W = innerWidth, H = P.height();
     n.style.clipPath = p >= 0.999 ? '' : `inset(${m.top * k}px ${(W - m.right) * k}px ${(H - m.bottom) * k}px ${m.left * k}px round ${20 + 10 * k}px)`;
     n.style.setProperty('--p', q); $('#mini').style.opacity = P.clamp(1 - q * 5, 0, 1);
     if (b.width) { const s = P.lerp(a.width / b.width, 1, p); ui.art.style.transform = p >= 0.999 && p <= 1.001 ? '' : `translate(${(a.left - b.left) * (1 - p)}px, ${(a.top - b.top) * (1 - p)}px) scale(${Math.max(0.02, s)})`; }
@@ -57,7 +57,7 @@
 
   function gestures() {
     const track_ = (el, from) => el.addEventListener('pointerdown', (e) => {
-      if (e.button || (from && e.target.closest('button,.np-seek,input'))) return; const y0 = e.clientY, x0 = e.clientX, H = innerHeight * 0.8; let mode = 0, last = e.timeStamp, y = y0, v = 0, dx = 0; dragged = false;
+      if (e.button || (from && e.target.closest('button,.np-seek,input'))) return; const y0 = e.clientY, x0 = e.clientX, H = P.height() * 0.8; let mode = 0, last = e.timeStamp, y = y0, v = 0, dx = 0; dragged = false;
       const mv = (m) => {
         if (!mode) { const a = Math.abs(m.clientY - y0), b = Math.abs(m.clientX - x0); if (Math.max(a, b) < 8) return; mode = b > a ? 2 : 1; dragged = true; if (sp) { sp.stop(); sp = null; } if (mode === 1) { if (!from) begin(); else measure(); $('#embed').classList.add('moving'); } try { el.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } }
         if (mode === 1) { v = (m.clientY - y) / Math.max(1, m.timeStamp - last); y = m.clientY; last = m.timeStamp; const d = (y - y0) / H; step(P.clamp(from ? 1 - d : -d, 0, 1)); }
