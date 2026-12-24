@@ -156,7 +156,7 @@
       const x = (l.songs || []).map((k) => ids[k]).filter(Boolean), nm = String(l.name || 'Imported').slice(0, 80), old = P.playlists.find((p) => p.name === nm);
       if (old) P.pl.add(old, x); else P.pl.create(nm, [...new Set(x)]); res.lists.push({ name: nm, n: x.length });
     }
-    if (doc.settings && typeof doc.settings === 'object') { P.loadSettings({ ...doc.settings, audiusKey: P.S.audiusKey, spotifyId: P.S.spotifyId }); await P.saveNow(); P.emit('restored'); }
+    if (doc.settings && typeof doc.settings === 'object') { P.loadSettings({ ...doc.settings, audiusKey: P.S.audiusKey, youtubeKey: P.S.youtubeKey, spotifyId: P.S.spotifyId }); await P.saveNow(); P.emit('restored'); }
   }
   const tidy = (m) => {
     const o = {}; for (const k of ['title', 'artist', 'albumArtist', 'album', 'genre', 'lyrics']) if (typeof m[k] === 'string') o[k] = m[k];

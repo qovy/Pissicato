@@ -59,7 +59,7 @@
     eq: { on: true, mode: 'graphic', n: 10, gains: Array(10).fill(0), bands: [], preset: 'Flat' },
     fx: P.clone(P.FX), fxOn: true, scene: 'Original', userPresets: {},
     play: P.clone(P.PLAY), volume: 1, crossfade: 0, level: true, compat: false, fadeButtons: true,
-    shuffle: false, repeat: 'none', audiusKey: '', spotifyId: '',
+    shuffle: false, repeat: 'none', audiusKey: '', youtubeKey: '', spotifyId: '',
     look: { accent: 'art', custom: '#ff7a59', tone: 'graphite', ambient: 70, glass: 70, radius: 18, text: 100, motion: 'auto', cover: 'square', seek: 'string', visual: 'bars', dense: false },
     lib: { tab: 'songs', sort: 'title', desc: false },
   };

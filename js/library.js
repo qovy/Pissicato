@@ -203,7 +203,7 @@
   };
 
   /* ---------- backup (settings, presets, playlists, favourites; not the songs) ---------- */
-  P.cleanSettings = () => { const s = P.clone(P.S); delete s.audiusKey; delete s.spotifyId; return s; }; // keys never leave the device
+  P.cleanSettings = () => { const s = P.clone(P.S); delete s.audiusKey; delete s.youtubeKey; delete s.spotifyId; return s; }; // keys never leave the device
   P.backup = () => JSON.stringify({
     app: 'pissicato', version: 1, settings: P.cleanSettings(),
     playlists: P.playlists.map((l) => ({ name: l.name, songs: l.ids.map((i) => P.tracks.get(i).key) })),
@@ -211,7 +211,7 @@
   }, null, 1);
   P.restore = async (txt) => {
     const d = JSON.parse(txt); if (!d || d.app !== 'pissicato') throw new Error('Not a Pissicato backup');
-    if (d.settings && typeof d.settings === 'object') P.loadSettings({ ...d.settings, audiusKey: P.S.audiusKey, spotifyId: P.S.spotifyId }); await saveNow();
+    if (d.settings && typeof d.settings === 'object') P.loadSettings({ ...d.settings, audiusKey: P.S.audiusKey, youtubeKey: P.S.youtubeKey, spotifyId: P.S.spotifyId }); await saveNow();
     const byKey = new Map([...P.tracks.values()].map((t) => [t.key, t]));
     for (const s of d.songs || []) { const t = byKey.get(s.key); if (t) { t.fav = !!s.fav; t.plays = Math.max(t.plays, +s.plays || 0); if (s.eq) t.eq = P.checkEq(s.eq); await P.saveTrack(t); } }
     for (const l of d.playlists || []) {

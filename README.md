@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript: no build step, no framework, no server, no track
 - **Your music**: MP3, M4A, FLAC, OGG, Opus and WAV, stored on your device and playable offline. Reads titles, covers and lyrics from the files. (Which formats play depends on your browser.)
 - **Equaliser**: 5, 10, 15 or 31 bands, or free points you drag around. Draw on the curve, 23 presets, your own presets, headphone corrections (AutoEq `ParametricEQ.txt`), and a separate EQ per song.
 - **Effects**: bass, treble, warmth, stereo width, headphone blend, reverb with 5 rooms, circling "8D", loudness levelling, limiter, speed and pitch, song blending. One-tap scenes such as Slowed + reverb.
-- **Online music**: free full songs from Audius and Internet Archive (live concerts, small labels, old records), plus links from YouTube, SoundCloud and Spotify, and your own Spotify account.
+- **Online music**: free full songs from Audius and Internet Archive (live concerts, small labels, old records), YouTube search with your own free Google key, plus links from YouTube, SoundCloud and Spotify, and your own Spotify account.
 - **Import and export**: playlists as M3U8, CSV or a ZIP with the songs inside; whole library in one ZIP.
 - **Look**: accent colours (or matched to the cover), backgrounds, glass, corners, text size, cover shape, visualiser, seek bar style, animation style.
 
@@ -27,7 +27,7 @@ YouTube and Spotify login refuse to work from a double-clicked file. They need o
 | Your own files | Yes | Yes | Offline |
 | Audius | Yes | Yes | Needs internet |
 | Internet Archive | Yes | Yes | Needs internet. Can be slow to start |
-| YouTube link | Yes | No | Official player, stays visible, YouTube's ads |
+| YouTube search or link | Yes | No | Official player, stays visible, YouTube's ads |
 | SoundCloud link | Usually | No | Official player |
 | Spotify | With Premium | No | **Recommended for Spotify Premium.** Free accounts get Spotify's player with ads or previews |
 

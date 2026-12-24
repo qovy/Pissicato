@@ -3,7 +3,8 @@
       equaliser works on them.
    2. Internet Archive: live concerts, small labels and old records that are free
       to stream. The equaliser works on them too.
-   3. Links from YouTube, SoundCloud and Spotify, played by those services' own
+   3. YouTube search, with the listener's own free Google key.
+   4. Links from YouTube, SoundCloud and Spotify, played by those services' own
       official embedded players. Their audio can't be touched by other apps, so
       the equaliser does not apply. Nothing is ever downloaded or ripped.
    Nothing here runs until you open Discover or play an online song. */
@@ -20,7 +21,9 @@
   P.keep = async (list) => { // add online songs to the library
     const fresh = list.filter((t) => !P.tracks.has(t.id)); if (!fresh.length) return 0;
     fresh.forEach((t) => { t.added = Date.now(); P.tracks.set(t.id, t); P.visit.delete(t.id); });
-    await P.db.put({ tracks: fresh.map((t) => [t.id, t]) }); P.emit('library'); return fresh.length;
+    await P.db.put({ tracks: fresh.map((t) => [t.id, t]) }); P.emit('library');
+    fresh.filter((t) => t.api).slice(0, 25).forEach((t) => { delete t.api; P.describeLink(t).then(() => P.saveTrack(t)); }); // keep the public title, not the search answer
+    return fresh.length;
   };
 
   /* ---------- Audius ---------- */
@@ -74,19 +77,29 @@
   }
   /* Only music collections, and only items that are open to everyone */
   const OPEN = ' AND NOT access-restricted-item:true', LIVE = '(mediatype:etree AND NOT collection:stream_only)', LABELS = '(collection:netlabels AND mediatype:audio)', OLD = '(collection:78rpm AND mediatype:audio)';
-  P.IA_KINDS = { all: ['Everything', `(${LIVE} OR ${LABELS} OR ${OLD})`], live: ['Live concerts', LIVE], labels: ['Small labels', LABELS], old: ['Old records', OLD] };
+  P.IA_KINDS = { all: ['Everything', `(${LIVE} OR ${LABELS} OR ${OLD})`], artists: ['Artists', LIVE], live: ['Live concerts', LIVE], labels: ['Small labels', LABELS], old: ['Old records', OLD] };
+  /* Well-known artists who let fans record and share their concerts. Checked: each has open recordings. */
+  const BANDS = 'JohnMayerMusic:John Mayer|JackJohnson:Jack Johnson|SmashingPumpkins:The Smashing Pumpkins|Maroon5:Maroon 5|DeathCabforCutie:Death Cab for Cutie|JasonMraz:Jason Mraz|KingGizzardAndTheLizardWizard:King Gizzard & The Lizard Wizard|BillyStrings:Billy Strings|TenaciousD:Tenacious D|ElliottSmith:Elliott Smith|GratefulDead:Grateful Dead|311:311|Matisyahu:Matisyahu|Ween:Ween|RyanAdams:Ryan Adams|GooseBand:Goose|MyMorningJacket:My Morning Jacket|MountainGoats:The Mountain Goats|Spoon:Spoon|Mogwai:Mogwai|ExplosionsintheSky:Explosions in the Sky|GodspeedYouBlackEmperor:Godspeed You! Black Emperor|GavinDeGraw:Gavin DeGraw|DavidGray:David Gray|BluesTraveler:Blues Traveler|SpinDoctors:Spin Doctors|WarrenZevon:Warren Zevon|TedeschiTrucksBand:Tedeschi Trucks Band|HankWilliamsIII:Hank Williams III|AndrewBird:Andrew Bird|Buckethead:Buckethead|DeadAndCompany:Dead & Company|WidespreadPanic:Widespread Panic|LittleFeat:Little Feat|BigHeadToddandtheMonsters:Big Head Todd and the Monsters|GracePotterandtheNocturnals:Grace Potter and the Nocturnals|LosLobosMusic:Los Lobos|CowboyJunkies:Cowboy Junkies|Guster:Guster|OfARevolution:O.A.R.'.split('|').map((x) => { const [id, name] = x.split(':'); return { id, name, by: 'Live concerts', art: `${IA}/services/img/${id}` }; });
+  P.IA_STYLES = ['Rock', 'Indie', 'Electronic', 'Hip hop', 'Jazz', 'Blues', 'Country', 'Bluegrass', 'Folk', 'Reggae', 'Funk', 'Metal', 'Punk', 'Ambient', 'Techno', 'House', 'Classical', 'Opera', 'Ragtime', 'Swing'];
+  const iaWords = (s) => s.replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).map((w) => w.replace(/^[-']+|[-']+$/g, '')).filter(Boolean).slice(0, 10).map((w) => `"${w}"`); // quoted, so words like OR stay plain words
+  const iaList = async (q, page) => {
+    const p = new URLSearchParams({ q, rows: 30, page, output: 'json' }); for (const f of ['identifier', 'title', 'creator', 'year']) p.append('fl[]', f); p.append('sort[]', 'downloads desc');
+    const d = (await askIA('/advancedsearch.php?' + p)).response; if (!d) throw new Error('Internet Archive could not do that search');
+    return { more: d.numFound > page * 30, items: (d.docs || []).filter((x) => okId(x.identifier)).map((x) => ({ id: x.identifier, name: one(x.title) || x.identifier, by: one(x.creator), art: `${IA}/services/img/${x.identifier}` })) };
+  };
   const one = (v) => String((Array.isArray(v) ? v[0] : v) || ''), okId = (x) => /^[\w.-]{2,120}$/.test(x);
   const secs = (v) => { const p = String(v || '').split(':').map(Number); return p.every(Number.isFinite) ? p.reduce((a, b) => a * 60 + b, 0) : 0; };
   const iaPath = (id, file) => encodeURIComponent(id) + '/' + file.split('/').map(encodeURIComponent).join('/');
   P.iaTrack = (id, file, x = {}) => (!okId(id) || !/\.mp3$/i.test(file) || file.split('/').includes('..') ? null : P.blank({ id: `ia:${id}/${file}`, src: 'ia', ref: id + '/' + file, title: file.split('/').pop().replace(/\.mp3$/i, '').replace(/_/g, ' '), artUrl: `${IA}/services/img/${id}`, link: `${IA}/details/${iaPath(id, file)}`, ...x }));
   P.archive = {
-    search: async (words, kind = 'all', page = 1) => {
-      const clean = words.replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).map((w) => w.replace(/^[-']+|[-']+$/g, '')).filter(Boolean).slice(0, 10).map((w) => `"${w}"`); // quoted, so words like OR stay plain words
-      const want = clean.map((w) => `(title:${w} OR creator:${w} OR subject:${w}) AND `).join(''); // not the notes: they mention every band
-      const p = new URLSearchParams({ q: want + (P.IA_KINDS[kind] || P.IA_KINDS.all)[1] + OPEN, rows: 30, page, output: 'json' }); for (const f of ['identifier', 'title', 'creator', 'year']) p.append('fl[]', f); p.append('sort[]', 'downloads desc');
-      const d = (await askIA('/advancedsearch.php?' + p)).response; if (!d) throw new Error('Internet Archive could not do that search');
-      return { more: d.numFound > page * 30, items: (d.docs || []).filter((x) => okId(x.identifier)).map((x) => ({ id: x.identifier, name: one(x.title) || x.identifier, by: one(x.creator), art: `${IA}/services/img/${x.identifier}` })) };
+    famous: BANDS,
+    artists: async (words, page = 1) => { // our own picks first, then every artist in the concert archive
+      const w = iaWords(words); if (!w.length && page === 1) return { more: true, items: BANDS };
+      const r = await iaList('mediatype:collection AND collection:etree' + w.map((x) => ` AND title:${x}`).join(''), w.length ? page : page - 1);
+      return { more: r.more, items: r.items.filter((x) => w.length || !BANDS.some((b) => b.id === x.id)).map((x) => ({ ...x, by: 'Live concerts' })) };
     },
+    concerts: async (id, page = 1) => { if (!okId(id)) throw new Error('That artist could not be opened'); const r = await iaList(`collection:"${id}" AND ${LIVE}${OPEN}`, page); return { more: r.more, items: r.items.map((x) => ({ ...x, name: x.name.replace(/^.{1,80}? Live at /, '') })) }; } /* the place and date, not the artist again */,
+    search: (words, kind = 'all', page = 1) => iaList(iaWords(words).map((w) => `(title:${w} OR creator:${w} OR subject:${w}) AND `).join('') + (P.IA_KINDS[kind] || P.IA_KINDS.all)[1] + OPEN, page), // not the notes: they mention every band
     tracks: async (id) => {
       if (!okId(id)) throw new Error('That Internet Archive page could not be opened'); const d = await askIA('/metadata/' + id), m = d.metadata || {};
       if (one(m['access-restricted-item']) === 'true') throw new Error('Internet Archive only plays this one on its own website');
@@ -98,6 +111,36 @@
   };
   P.archiveItem = (raw) => { const m = String(raw).match(/^https?:\/\/(?:www\.)?archive\.org\/details\/([\w.-]+)\/?(?:[?#].*)?$/); return m && okId(m[1]) ? m[1] : null; };
   P.streamOf = (t) => (t.src === 'ia' ? `${IA}/download/${iaPath(t.ref.slice(0, t.ref.indexOf('/')), t.ref.slice(t.ref.indexOf('/') + 1))}` : P.streamUrl(t));
+
+  /* ---------- YouTube search (official Data API, the listener's own key) ---------- */
+  const ytCache = new Map(); let ytFull = '';
+  P.ytReset = () => { ytFull = ''; ytCache.clear(); };
+  const plain = (s) => String(s || '').replace(/&(amp|lt|gt|quot|apos|#\d+);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[k] || (+k.slice(1) < 0x110000 ? String.fromCodePoint(+k.slice(1)) : m)));
+  async function askYT(what, params) {
+    if (!P.S.youtubeKey) throw new Error('Add your YouTube key first'); if (what === 'search' && ytFull) throw new Error(ytFull);
+    const q = what + '?' + new URLSearchParams(params); if (ytCache.has(q)) return ytCache.get(q); // repeats don't use up searches
+    let r, d; try { r = await fetch(`https://www.googleapis.com/youtube/v3/${q}&key=${encodeURIComponent(P.S.youtubeKey)}`); } catch (e) { throw new Error(navigator.onLine === false ? 'You are offline' : 'YouTube search did not answer. Check your connection.'); }
+    try { d = await r.json(); } catch (e) { d = {}; }
+    if (!r.ok) {
+      const e = d.error || {}, why = [...(e.errors || []), ...(e.details || [])].map((x) => x.reason).join(' ');
+      if (/quota|LimitExceeded|RATE_LIMIT/i.test(why) || r.status === 429) { const m = "Today's YouTube searches are used up. Google gives you more tomorrow. Pasting links still works."; if (what === 'search') ytFull = m; throw new Error(m); }
+      if (/API_KEY_INVALID|keyInvalid|keyExpired/.test(why)) throw new Error('Google says this key is not right. Check that you copied all of it.');
+      if (/SERVICE_DISABLED|accessNotConfigured/.test(why)) throw new Error('YouTube Data API v3 is not turned on for this key yet. Turn it on (step 2), wait a few minutes, then try again.');
+      if (/REFERRER|SERVICE_BLOCKED|ipRefererBlocked/i.test(why)) throw new Error("This key's limits block the app. Check the website address and the API in step 4.");
+      throw new Error(`YouTube search had a problem (${r.status})`);
+    }
+    ytCache.set(q, d); return d;
+  }
+  const ytTrack = (id, s, many) => { const t = P.parseLink(many ? 'https://www.youtube.com/playlist?list=' + id : 'https://youtu.be/' + id); if (!t || !s) return null; const im = s.thumbnails || {}; return Object.assign(t, { title: plain(s.title) || t.title, artist: plain(s.channelTitle), artUrl: https((im.medium || im.default || {}).url) || t.artUrl, api: true }); };
+  P.YT_KINDS = { music: 'Songs', lists: 'Playlists', all: 'All videos' };
+  P.YT_ARTISTS = ['Drake', 'Travis Scott', 'Kendrick Lamar', 'The Weeknd', 'SZA', 'Future', '21 Savage', 'J. Cole', 'Kanye West', 'Playboi Carti', 'Lil Baby', 'Metro Boomin', 'Tyler, The Creator', 'Eminem', 'Post Malone', 'Bad Bunny', 'Rihanna', 'Taylor Swift', 'Billie Eilish', 'Bruno Mars'];
+  P.youtube = {
+    search: async (words, kind = 'music', page = '') => {
+      const many = kind === 'lists', d = await askYT('search', { part: 'snippet', q: words.slice(0, 150), maxResults: 25, type: many ? 'playlist' : 'video', ...(many ? {} : { videoEmbeddable: 'true' }), ...(kind === 'music' ? { videoCategoryId: '10' } : {}), ...(page ? { pageToken: page } : {}) });
+      return { next: d.nextPageToken || '', tracks: (d.items || []).map((x) => x.id && ytTrack(many ? x.id.playlistId : x.id.videoId, x.snippet, many)).filter(Boolean) };
+    },
+    popular: async () => { const c = (navigator.language.match(/-([A-Z]{2})\b/) || [])[1], d = await askYT('videos', { part: 'snippet,status', chart: 'mostPopular', videoCategoryId: '10', maxResults: 50, ...(c ? { regionCode: c } : {}) }); return (d.items || []).filter((x) => !x.status || x.status.embeddable !== false).map((x) => ytTrack(x.id, x.snippet)).filter(Boolean); },
+  };
 
   /* ---------- links ---------- */
   P.parseLink = (raw) => {
