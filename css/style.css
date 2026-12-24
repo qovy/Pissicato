@@ -28,7 +28,7 @@ img { display: block; -webkit-user-drag: none; }
 
 /* iPhone Home Screen apps are told a height that is too short. js/ui.js measures
    the missing part; body then becomes the frame that all fixed parts sit in. */
-html.tall-page, .tall-page body { height: var(--app-h); } .tall-page body { transform: translateZ(0); }
+html.tall-page, .tall-page body { height: var(--app-h); } html.tall-page { overflow: hidden; } .tall-page body { contain: paint; }
 html.home { --top: 22px; }
 
 /* soft light taken from the cover */

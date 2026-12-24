@@ -2,7 +2,7 @@
 (function (P) {
   'use strict';
   const { h, icon } = P;
-  P.VERSION = '1.0.1';
+  P.VERSION = '1.1.0';
   P.views.settings = () => {
     const S = P.S, L = S.look, look = () => { P.applyLook(); P.save(); };
     const seg = (title, k, opts, note) => h('div', { class: 'setcol' }, h('b', {}, title), note && h('small', {}, note), P.seg(opts, L[k], (v) => { L[k] = v; look(); }, title)), sl = (label, k, min, max, step, reset, fmt = (v) => v + '%') => P.slider({ min, max, step, value: L[k], label, reset, fmt, oninput: (v) => { L[k] = v; look(); } });

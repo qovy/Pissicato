@@ -35,7 +35,7 @@
   }
 
   /* ---------- starting songs ---------- */
-  const sourceOf = (t) => (t.src === 'audius' ? P.streamUrl(t) : P.fileOf(t.id));
+  const sourceOf = (t) => (['audius', 'ia'].includes(t.src) ? P.streamOf(t) : P.fileOf(t.id));
   async function loadInto(d, t) {
     const blob = await sourceOf(t);
     if (!blob) throw new Error('missing');
@@ -192,7 +192,7 @@
 
   /* ---------- A-B repeat and sleep timer ---------- */
   P.markLoop = () => {
-    if (X.t) { P.toast('Repeat A to B works on your own songs and Audius'); return null; }
+    if (X.t) { P.toast('Repeat A to B works on your own songs, Audius and Internet Archive'); return null; }
     const t = Q.time(), l = Q.loop;
     if (!l) Q.loop = { a: t, b: null };
     else if (l.b == null) { if (t - l.a < 0.5) Q.loop = null; else { l.b = t; P.seek(l.a); } } else Q.loop = null;

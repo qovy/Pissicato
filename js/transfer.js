@@ -142,7 +142,7 @@
     for (const [i, m] of (doc.tracks || []).entries()) {
       ids[i] = null; if (!m || m.gone) continue;
       if (m.src) { // rebuild links from scratch so a crafted file can't smuggle in odd addresses
-        let t = m.src === 'audius' && /^[A-Za-z0-9]{1,20}$/.test(m.ref || '') ? P.blank({ id: 'au:' + m.ref, src: 'audius', ref: m.ref, link: /^https:\/\/audius\.co\//.test(m.link) ? m.link : null, title: 'Untitled' }) : P.parseLink(m.link);
+        let t = m.src === 'audius' && /^[A-Za-z0-9]{1,20}$/.test(m.ref || '') ? P.blank({ id: 'au:' + m.ref, src: 'audius', ref: m.ref, link: /^https:\/\/audius\.co\//.test(m.link) ? m.link : null, title: 'Untitled' }) : m.src === 'ia' ? P.parseLink(m.link) : P.parseLink(m.link);
         if (!t) continue; Object.assign(t, tidy(m)); if (/^https:\/\//.test(m.artUrl || '')) t.artUrl = m.artUrl;
         await P.keep([t]); ids[i] = t.id; res.links++; continue;
       }

@@ -59,8 +59,8 @@
   };
   const newList = async () => { const n = await P.prompt('New playlist', '', { place: 'Name', yes: 'Create' }); if (n) P.go('playlist', P.pl.create(n).id); };
   P.pasteLink = async (value = '') => {
-    const v = await P.prompt('Paste a link', value, { yes: 'Add', place: 'https://', note: 'A song or playlist from YouTube, SoundCloud or Spotify. In their app, tap Share, then Copy link.' }); if (!v) return;
-    const t = P.parseLink(v); if (!t) return P.toast("That link isn't from YouTube, SoundCloud or Spotify");
+    const v = await P.prompt('Paste a link', value, { yes: 'Add', place: 'https://', note: 'A song or playlist from YouTube, SoundCloud or Spotify, or a song from archive.org. In their app, tap Share, then Copy link.' }); if (!v) return;
+    const t = P.parseLink(v); if (!t) return P.toast("That link isn't a song from YouTube, SoundCloud, Spotify or archive.org");
     if (P.tracks.has(t.id)) return P.toast('Already in your library'); P.look(t); P.toast('Adding…'); await P.describeLink(t); await P.keep([t]);
     P.toast(`Added "${t.title}"`, ['Play', () => P.play([t.id], 0, 'Links')]);
   };

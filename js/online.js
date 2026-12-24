@@ -1,7 +1,9 @@
 /* Songs from the internet.
    1. Audius: an open music catalogue with a public API. Full songs, and the
       equaliser works on them.
-   2. Links from YouTube, SoundCloud and Spotify, played by those services' own
+   2. Internet Archive: live concerts, small labels and old records that are free
+      to stream. The equaliser works on them too.
+   3. Links from YouTube, SoundCloud and Spotify, played by those services' own
       official embedded players. Their audio can't be touched by other apps, so
       the equaliser does not apply. Nothing is ever downloaded or ripped.
    Nothing here runs until you open Discover or play an online song. */
@@ -12,7 +14,7 @@
   P.has = (id) => P.tracks.has(id) || P.visit.has(id);
   P.isLink = (t) => !!(t && ['yt', 'sc', 'sp'].includes(t.src));
   P.isOnline = (t) => !!(t && t.src);
-  P.SOURCES = { audius: 'Audius', yt: 'YouTube', sc: 'SoundCloud', sp: 'Spotify' };
+  P.SOURCES = { audius: 'Audius', ia: 'Archive', yt: 'YouTube', sc: 'SoundCloud', sp: 'Spotify' };
   P.blank = (x) => ({ artist: '', albumArtist: '', album: '', track: 0, disc: 0, year: 0, genre: '', lyrics: '', art: null, rg: null, dur: 0, size: 0, type: '', added: Date.now(), plays: 0, last: 0, fav: false, key: x.id, ...x });
   P.look = (t) => { if (!P.has(t.id)) P.visit.set(t.id, t); return P.get(t.id); };
   P.keep = async (list) => { // add online songs to the library
@@ -57,6 +59,46 @@
   };
   P.streamUrl = (t) => q(`/tracks/${encodeURIComponent(t.ref)}/stream`);
 
+  /* ---------- Internet Archive ---------- */
+  const IA = 'https://archive.org', iaCache = new Map(); let iaStop = '';
+  async function askIA(path) {
+    if (iaStop) throw new Error(iaStop); if (iaCache.has(path)) return iaCache.get(path);
+    let r; const quit = new AbortController(), t = setTimeout(() => quit.abort(), 30000);
+    try {
+      try { r = await fetch(IA + path, { signal: quit.signal }); } catch (e) { throw new Error(navigator.onLine === false ? 'You are offline' : 'Internet Archive did not answer. It can be slow, so try again in a moment.'); }
+      if ([401, 403, 429, 451].includes(r.status)) { iaStop = 'Internet Archive asked us to stop for now. Reopen the app later to try again.'; throw new Error(iaStop); }
+      if (!r.ok) throw new Error('Internet Archive had a problem (' + r.status + ')');
+      let d; try { d = await r.json(); } catch (e) { throw new Error('Internet Archive sent an answer the app could not read'); }
+      iaCache.set(path, d); return d;
+    } finally { clearTimeout(t); }
+  }
+  /* Only music collections, and only items that are open to everyone */
+  const OPEN = ' AND NOT access-restricted-item:true', LIVE = '(mediatype:etree AND NOT collection:stream_only)', LABELS = '(collection:netlabels AND mediatype:audio)', OLD = '(collection:78rpm AND mediatype:audio)';
+  P.IA_KINDS = { all: ['Everything', `(${LIVE} OR ${LABELS} OR ${OLD})`], live: ['Live concerts', LIVE], labels: ['Small labels', LABELS], old: ['Old records', OLD] };
+  const one = (v) => String((Array.isArray(v) ? v[0] : v) || ''), okId = (x) => /^[\w.-]{2,120}$/.test(x);
+  const secs = (v) => { const p = String(v || '').split(':').map(Number); return p.every(Number.isFinite) ? p.reduce((a, b) => a * 60 + b, 0) : 0; };
+  const iaPath = (id, file) => encodeURIComponent(id) + '/' + file.split('/').map(encodeURIComponent).join('/');
+  P.iaTrack = (id, file, x = {}) => (!okId(id) || !/\.mp3$/i.test(file) || file.split('/').includes('..') ? null : P.blank({ id: `ia:${id}/${file}`, src: 'ia', ref: id + '/' + file, title: file.split('/').pop().replace(/\.mp3$/i, '').replace(/_/g, ' '), artUrl: `${IA}/services/img/${id}`, link: `${IA}/details/${iaPath(id, file)}`, ...x }));
+  P.archive = {
+    search: async (words, kind = 'all', page = 1) => {
+      const clean = words.replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).map((w) => w.replace(/^[-']+|[-']+$/g, '')).filter(Boolean).slice(0, 10).map((w) => `"${w}"`); // quoted, so words like OR stay plain words
+      const want = clean.map((w) => `(title:${w} OR creator:${w} OR subject:${w}) AND `).join(''); // not the notes: they mention every band
+      const p = new URLSearchParams({ q: want + (P.IA_KINDS[kind] || P.IA_KINDS.all)[1] + OPEN, rows: 30, page, output: 'json' }); for (const f of ['identifier', 'title', 'creator', 'year']) p.append('fl[]', f); p.append('sort[]', 'downloads desc');
+      const d = (await askIA('/advancedsearch.php?' + p)).response; if (!d) throw new Error('Internet Archive could not do that search');
+      return { more: d.numFound > page * 30, items: (d.docs || []).filter((x) => okId(x.identifier)).map((x) => ({ id: x.identifier, name: one(x.title) || x.identifier, by: one(x.creator), art: `${IA}/services/img/${x.identifier}` })) };
+    },
+    tracks: async (id) => {
+      if (!okId(id)) throw new Error('That Internet Archive page could not be opened'); const d = await askIA('/metadata/' + id), m = d.metadata || {};
+      if (one(m['access-restricted-item']) === 'true') throw new Error('Internet Archive only plays this one on its own website');
+      const mp3 = (d.files || []).filter((f) => /\.mp3$/i.test(f.name) && !f.private), rank = (f) => (/VBR/.test(f.format) ? 0 : /64Kbps/.test(f.format) ? 2 : 1), best = Math.min(...mp3.map(rank));
+      const list = mp3.filter((f) => rank(f) === best).map((f, i) => ({ f, i, n: parseInt(one(f.track), 10) || 0 }));
+      if (list.length > 1 && list.every((x) => x.n)) list.sort((a, b) => a.n - b.n || a.i - b.i);
+      return list.map(({ f, n }) => P.iaTrack(id, f.name, { ...(one(f.title) ? { title: one(f.title) } : {}), artist: one(f.creator || f.artist || m.creator), album: one(m.title), track: n, dur: secs(f.length), year: parseInt(one(m.year || m.date), 10) || 0 })).filter(Boolean);
+    },
+  };
+  P.archiveItem = (raw) => { const m = String(raw).match(/^https?:\/\/(?:www\.)?archive\.org\/details\/([\w.-]+)\/?(?:[?#].*)?$/); return m && okId(m[1]) ? m[1] : null; };
+  P.streamOf = (t) => (t.src === 'ia' ? `${IA}/download/${iaPath(t.ref.slice(0, t.ref.indexOf('/')), t.ref.slice(t.ref.indexOf('/') + 1))}` : P.streamUrl(t));
+
   /* ---------- links ---------- */
   P.parseLink = (raw) => {
     const s = String(raw || '').trim(); let m;
@@ -69,6 +111,7 @@
       if (/^[\w-]{10,60}$/.test(l || '')) return P.blank({ id: 'yt:list:' + l, src: 'yt', ref: l, many: true, title: 'YouTube playlist', link: 'https://www.youtube.com/playlist?list=' + l });
       return null;
     }
+    if (h === 'archive.org' && (m = u.pathname.match(/^\/(?:details|download)\/([^/]+)\/(.+\.mp3)$/i))) { try { return P.iaTrack(m[1], decodeURIComponent(m[2])); } catch (e) { return null; } }
     if (h === 'open.spotify.com' && (m = u.pathname.match(/\/(track|album|playlist|episode|show)\/([A-Za-z0-9]{10,40})/))) return sp(m[1], m[2]);
     if ((h === 'soundcloud.com' && u.pathname.split('/').filter(Boolean).length >= 2) || (h === 'on.soundcloud.com' && u.pathname.length > 2)) {
       const link = 'https://' + h + u.pathname.replace(/\/$/, ''), words = u.pathname.split('/').filter(Boolean).pop().replace(/[-_]+/g, ' ');
@@ -80,6 +123,7 @@
   /* Ask the service for the title and cover (its public "oEmbed" address). One try, no retry. */
   P.describeLink = async (t) => {
     const ep = { yt: 'https://www.youtube.com/oembed', sc: 'https://soundcloud.com/oembed', sp: 'https://open.spotify.com/oembed' }[t.src];
+    if (!ep) return t;
     try {
       const r = await fetch(`${ep}?format=json&url=${encodeURIComponent(t.link)}`); if (!r.ok) return t;
       const d = await r.json(); if (d.title) t.title = String(d.title); if (d.author_name) t.artist = String(d.author_name);

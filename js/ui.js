@@ -5,9 +5,13 @@
 
   /* iPhone Home Screen apps get a page height that misses the status bar's share */
   P.height = () => innerHeight;
+  let settled = false; // once found short, stay that way: the fix itself changes innerHeight
   const measure = () => {
-    const home = navigator.standalone === true, gap = home && innerHeight > innerWidth ? screen.height - innerHeight : 0, short = gap > 0 && gap <= 100;
-    root.classList.toggle('home', home); root.classList.toggle('tall-page', short); root.style.setProperty('--app-h', (short ? screen.height : innerHeight) + 'px'); P.height = () => (short ? screen.height : innerHeight);
+    const home = navigator.standalone === true, tall = matchMedia('(orientation: portrait)').matches, gap = screen.height - innerHeight;
+    if (home && tall && gap > 0 && gap <= 100) settled = true;
+    const short = settled && home && tall;
+    P.height = () => (short ? screen.height : innerHeight);
+    root.style.setProperty('--app-h', P.height() + 'px'); root.classList.toggle('home', home); root.classList.toggle('tall-page', short);
   };
   measure(); for (const ev of ['resize', 'pageshow', 'load', 'orientationchange']) addEventListener(ev, measure);
   for (const ms of [50, 250, 1000]) setTimeout(measure, ms); // the first answer can come before the screen has settled

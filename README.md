@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript: no build step, no framework, no server, no track
 - **Your music**: MP3, M4A, FLAC, OGG, Opus and WAV, stored on your device and playable offline. Reads titles, covers and lyrics from the files. (Which formats play depends on your browser.)
 - **Equaliser**: 5, 10, 15 or 31 bands, or free points you drag around. Draw on the curve, 23 presets, your own presets, headphone corrections (AutoEq `ParametricEQ.txt`), and a separate EQ per song.
 - **Effects**: bass, treble, warmth, stereo width, headphone blend, reverb with 5 rooms, circling "8D", loudness levelling, limiter, speed and pitch, song blending. One-tap scenes such as Slowed + reverb.
-- **Online music**: free full songs from Audius, plus links from YouTube, SoundCloud and Spotify, and your own Spotify account.
+- **Online music**: free full songs from Audius and Internet Archive (live concerts, small labels, old records), plus links from YouTube, SoundCloud and Spotify, and your own Spotify account.
 - **Import and export**: playlists as M3U8, CSV or a ZIP with the songs inside; whole library in one ZIP.
 - **Look**: accent colours (or matched to the cover), backgrounds, glass, corners, text size, cover shape, visualiser, seek bar style, animation style.
 
@@ -26,6 +26,7 @@ YouTube and Spotify login refuse to work from a double-clicked file. They need o
 | --- | --- | --- | --- |
 | Your own files | Yes | Yes | Offline |
 | Audius | Yes | Yes | Needs internet |
+| Internet Archive | Yes | Yes | Needs internet. Can be slow to start |
 | YouTube link | Yes | No | Official player, stays visible, YouTube's ads |
 | SoundCloud link | Usually | No | Official player |
 | Spotify | With Premium | No | **Recommended for Spotify Premium.** Free accounts get Spotify's player with ads or previews |
@@ -35,7 +36,7 @@ YouTube, SoundCloud and Spotify do not let other apps touch their audio. Pissica
 ## Connect Spotify
 
 1. Go to <https://developer.spotify.com/dashboard>, log in and create an app. Tick *Web API* and *Web Playback SDK*.
-2. As *Redirect URI*, paste the address shown in Pissicato under Discover, My Spotify. It must be `https://`, or `http://127.0.0.1` on a computer.
+2. As *Redirect URI*, paste the address shown in Pissicato under Discover, Spotify. It must be `https://`, or `http://127.0.0.1` on a computer.
 3. Copy the *Client ID* into Pissicato and tap Connect. Never share or paste the Client *Secret*; it is not needed.
 
 Spotify limits personal apps to a small number of people, whom you add in the dashboard. Other people running Pissicato should make their own ID.
@@ -61,7 +62,7 @@ Songs, playlists and settings stay in your browser. The app only contacts a musi
 | `js/engine.js` | Web Audio chain, two decks, loudness analysis |
 | `js/player.js` | Queue, blending, sleep timer, lock screen |
 | `js/library.js`, `js/db.js`, `js/tags.js` | Songs, storage, tag reading |
-| `js/online.js`, `js/spotify.js` | Audius, links, Spotify |
+| `js/online.js`, `js/spotify.js` | Audius, Internet Archive, links, Spotify |
 | `js/transfer.js` | ZIP, M3U and CSV |
 | `js/ui*.js`, `css/style.css` | Interface |
 | `sw.js` | Offline copy of the app. Raise the number in it when you change files |
