@@ -18,21 +18,20 @@
   document.addEventListener('visibilitychange', measure);
 
   /* ---------- look ---------- */
-  const TONES = { graphite: '#161618', midnight: '#0c1017', pine: '#0c1311', plum: '#150f14', black: '#000000' };
-  P.TONES = TONES;
-  P.ACCENTS = { Blue: '#4b9dff', Teal: '#45c4b8', Green: '#62c554', Yellow: '#f5c542', Orange: '#ff9340', Coral: '#ff7a59', Red: '#ff5c5c', Pink: '#ff6fa5', Silver: '#c9ccd3' };
   let artColor = '#ff7a59';
   P.accent = '#ff7a59';
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), bright = ([r, g, b]) => (r * 299 + g * 587 + b * 114) / 1000, valid = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#ff7a59');
+  P.lookColours = (l) => { const a = valid(l.accent === 'art' ? artColor : l.accent === 'custom' ? l.custom : P.ACCENTS[l.accent]); return [a, l.mix ? valid(l.custom2) : a]; };
+  P.lookBase = (l) => { if (l.tone !== 'own') return P.TONES[l.tone] || P.TONES.graphite; const c = rgb(valid(l.bg)), k = Math.min(1, 34 / Math.max(1, bright(c))); return '#' + c.map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join(''); }; // never lighter than words can stand
   P.applyLook = () => {
-    const l = P.S.look, c = l.accent === 'art' ? artColor : l.accent === 'custom' ? l.custom : P.ACCENTS[l.accent] || artColor;
-    P.accent = /^#[0-9a-f]{6}$/i.test(c) ? c : '#ff7a59';
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(P.accent.slice(i, i + 2), 16));
-    const set = (k, v) => root.style.setProperty(k, v), bg = TONES[l.tone] || TONES.graphite;
-    set('--accent', P.accent); set('--accent-rgb', `${r},${g},${b}`); set('--on-accent', (r * 299 + g * 587 + b * 114) / 1000 > 140 ? '#111' : '#fff');
-    set('--bg', bg); set('--ambient', l.ambient / 100); set('--glass', (0.96 - l.glass * 0.0046).toFixed(3)); set('--blur', Math.round(l.glass * 0.45) + 'px');
-    set('--radius', l.radius + 'px'); set('--text', l.text / 100);
-    root.dataset.motion = l.motion === 'auto' ? (calm.matches ? 'off' : 'full') : l.motion; root.dataset.dense = l.dense; root.dataset.cover = l.cover; root.dataset.tone = l.tone;
+    const l = P.S.look, [a, b] = P.lookColours(l), A = rgb(a), B = rgb(b), bg = P.lookBase(l), set = (k, v) => root.style.setProperty(k, v); P.accent = a;
+    set('--accent', a); set('--accent2', b); set('--accent-rgb', A.join()); set('--accent2-rgb', B.join()); set('--on-accent', (bright(A) + bright(B)) / 2 > 140 ? '#111' : '#fff');
+    set('--bg', bg); set('--ambient', l.ambient / 100); set('--glass', (0.96 - l.glass * 0.0046).toFixed(3)); set('--blur', Math.round(l.glass * 0.45) + 'px'); set('--dim', l.dim / 100); set('--photo-blur', l.photoBlur + 'px');
+    set('--radius', l.radius + 'px'); set('--text', l.text / 100); set('--soft', l.soft / 100); set('--cover-size', l.coverSize / 100); set('--lyric', l.lyric / 100); set('--vis', l.vis / 100);
+    for (const k of ['cover', 'tone', 'font', 'dock', 'mini', 'play', 'align', 'thumbs', 'tiles', 'dense', 'times']) root.dataset[k] = l[k];
+    root.dataset.npback = l.npBack; root.dataset.covermove = l.coverMove; root.dataset.miniprev = l.miniPrev; root.dataset.backdrop = l.backdrop === 'photo' && !P.hasPhoto ? 'glow' : l.backdrop;
+    root.dataset.motion = l.motion === 'auto' ? (calm.matches ? 'off' : 'full') : l.motion;
     $('meta[name=theme-color]').content = bg; P.emit('look');
   };
   calm.addEventListener('change', () => P.applyLook());
@@ -107,8 +106,8 @@
   P.confirm = (title, text, yes, danger = true) => new Promise((ok) => {
     let v = false; const s = P.sheet(title, h('div', { class: 'ask' }, h('p', {}, text), h('div', { class: 'row-btns' }, h('button', { class: 'btn', onclick: () => s.close() }, 'Cancel'), h('button', { class: 'btn ' + (danger ? 'red' : 'main'), onclick: () => { v = true; s.close(); } }, yes))), { onclose: () => ok(v) });
   });
-  P.prompt = (title, value = '', { yes = 'Save', note, place = '' } = {}) => new Promise((ok) => {
-    let v = null; const inp = h('input', { class: 'field', type: 'text', value, maxlength: 400, placeholder: place, 'aria-label': title, autocomplete: 'off' });
+  P.prompt = (title, value = '', { yes = 'Save', note, place = '', max = 400 } = {}) => new Promise((ok) => {
+    let v = null; const inp = h('input', { class: 'field', type: 'text', value, maxlength: max, placeholder: place, 'aria-label': title, autocomplete: 'off' });
     const s = P.sheet(title, h('form', { class: 'ask', onsubmit: (e) => { e.preventDefault(); if (!inp.value.trim()) return inp.focus(); v = inp.value.trim(); s.close(); } }, note && h('p', {}, note), inp, h('div', { class: 'row-btns' }, h('button', { class: 'btn', type: 'button', onclick: () => s.close() }, 'Cancel'), h('button', { class: 'btn main' }, yes))), { onclose: () => ok(v) });
     inp.focus(); inp.select();
   });

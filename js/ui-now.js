@@ -9,7 +9,7 @@
     const b = (cls, name, label, fn, size) => h('button', { class: 'round ' + cls, 'aria-label': label, onclick: fn, 'data-icon': name }, icon(name, size));
     ui.mArt = h('span', { class: 'm-art' }, P.cover(null)); ui.mTitle = h('b'); ui.mSub = h('small'); ui.mPlay = b('', 'play', 'Play', () => P.toggle(), 26); ui.mBar = h('i');
     const open = h('button', { class: 'm-open', 'aria-label': 'Open player', onclick: () => { if (!dragged) NP.show(); } }, ui.mArt, h('span', { class: 'meta' }, ui.mTitle, ui.mSub));
-    $('#mini').replaceChildren(open, ui.mPlay, b('', 'next', 'Next song', () => P.next(), 26), h('span', { class: 'm-bar' }, ui.mBar));
+    $('#mini').replaceChildren(open, b('m-prev', 'prev', 'Previous song', () => P.prev(), 26), ui.mPlay, b('', 'next', 'Next song', () => P.next(), 26), h('span', { class: 'm-bar' }, ui.mBar));
 
     ui.art = h('div', { class: 'np-art' }, P.cover(null, 'np-cover')); ui.lyrics = h('div', { class: 'np-lyrics', tabindex: 0 }); ui.queue = h('div', { class: 'np-queue' });
     ui.stage = h('div', { class: 'np-stage' }, ui.art, ui.lyrics, ui.queue);
@@ -34,6 +34,7 @@
     const t = Q.track(); $('#mini').hidden = !t; document.documentElement.classList.toggle('has-track', !!t); if (!t) { if (NP.open) NP.close(); document.title = 'Pissicato'; return; }
     ui.mTitle.textContent = ui.title.textContent = t.title; ui.mSub.textContent = t.artist || (t.src ? P.SOURCES[t.src] : 'Unknown artist'); ui.sub.replaceChildren(...[P.badge(t), [t.artist, t.album].filter(Boolean).join(' · ') || (t.src ? '' : 'Unknown artist')].filter(Boolean)); ui.from.textContent = Q.from ? 'Playing from ' + Q.from : '';
     ui.mArt.replaceChildren(P.cover(t)); if (lastTrack !== t.id + P.artOf(t)) { const c = P.cover(t, 'np-cover'); c.loading = 'eager'; if (lastTrack && lastTrack.split('data:')[0]) c.classList.add('swap'); ui.art.replaceChildren(c); if (P.isLink(t)) c.classList.add('keep'); }
+    $('#np').style.setProperty('--art', `url(${JSON.stringify(P.artOf(t))})`);
     lastTrack = t.id + P.artOf(t); document.title = `${t.title}${t.artist ? ' · ' + t.artist : ''}`; P.paintAmbient(t); lyrics(t); state(); tick(); place(); kick();
   };
   const state = () => { const t = Q.track(); for (const b of [ui.play, ui.mPlay]) { P.setIcon(b, Q.playing ? 'pause' : 'play', b === ui.play ? 42 : 26); b.setAttribute('aria-label', Q.playing ? 'Pause' : 'Play'); } if (t) { P.setIcon(ui.fav, t.fav ? 'heartfill' : 'heart', 26); ui.fav.classList.toggle('on', t.fav); ui.fav.setAttribute('aria-pressed', String(!!t.fav)); } if (Q.playing) kick(); };
@@ -51,8 +52,8 @@
   let drop = null;
   const settle = (to, v = 0) => { if (sp) sp.stop(); const n = $('#np'); sp = P.spring({ from: NP.p, to, velocity: v, stiffness: 230, damping: 27, step, done: () => { sp = null; if (!to) { n.classList.remove('up'); $('#mini').style.opacity = ''; } place(); kick(); } }); };
   const begin = () => { const n = $('#np'); if (!n.classList.contains('up')) { n.classList.add('up'); measure(); step(0); } };
-  NP.show = (v) => { if (!Q.track()) return; begin(); if (!NP.open) { NP.open = true; drop = P.layer(() => NP.close()); $('#np').inert = false; $('#view').inert = $('#nav').inert = $('#mini').inert = true; queue(); setTimeout(() => $('.np-top button').focus({ preventScroll: true }), 50); } $('#embed').classList.add('moving'); settle(1, v); kick(); };
-  NP.close = (v) => { if (!NP.open) return; NP.open = false; drop && drop(); $('#np').inert = true; $('#view').inert = $('#nav').inert = $('#mini').inert = false; if (NP.p >= 0.999) measure(); $('#embed').classList.add('moving'); settle(0, v); $('.m-open').focus({ preventScroll: true }); };
+  NP.show = (v) => { if (!Q.track()) return; begin(); if (!NP.open) { NP.open = true; drop = P.layer(() => NP.close()); $('#np').inert = false; $('#view').inert = $('#nav').inert = $('#mini').inert = true; queue(); setTimeout(() => $('.np-top button').focus({ preventScroll: true }), 50); } $('#embed').classList.add('moving'); settle(1, v); kick(); P.emit('np'); };
+  NP.close = (v) => { if (!NP.open) return; NP.open = false; drop && drop(); $('#np').inert = true; $('#view').inert = $('#nav').inert = $('#mini').inert = false; if (NP.p >= 0.999) measure(); $('#embed').classList.add('moving'); settle(0, v); $('.m-open').focus({ preventScroll: true }); P.emit('np'); };
   NP.show2 = (panel) => { NP.panel = NP.panel === panel ? 'art' : panel; ui.stage.dataset.panel = NP.panel; ui.lyBtn.classList.toggle('on', NP.panel === 'lyrics'); ui.quBtn.classList.toggle('on', NP.panel === 'queue'); ui.lyBtn.setAttribute('aria-pressed', String(NP.panel === 'lyrics')); ui.quBtn.setAttribute('aria-pressed', String(NP.panel === 'queue')); if (NP.panel === 'queue') { queue(); const r = $('.song.now', ui.queue); r && (ui.queue.scrollTop = r.offsetTop - 60); } sync(true); setTimeout(place, 380); place(); };
 
   function gestures() {
@@ -110,7 +111,9 @@
   P.level = () => { if (!E.meter || !Q.playing || P.embed.t) return 0; E.meter.getByteTimeDomainData(wave); let s = 0; for (let i = 0; i < 1024; i++) s += (wave[i] - 128) ** 2; return Math.min(1, Math.sqrt(s / 1024) / 42); };
   function paintSeek(now) {
     const [x, W, H] = P.fit(ui.seek), D = Q.dur(), p = drag != null ? drag : D ? P.clamp(Q.time() / D, 0, 1) : 0, a = 8, b = W - 8, px = P.lerp(a, b, p), y = H / 2, t = Q.track(), mv = P.motion() !== 'off'; let style = P.S.look.seek, alive = false; const rest = 'rgba(255,255,255,.24)';
-    if (style === 'wave' && t && t.peaks) {
+    if (style === 'bar') { x.lineCap = 'round'; x.lineWidth = 12; for (const [q, col] of [[b, rest], [px, P.accent]]) { x.strokeStyle = col; x.beginPath(); x.moveTo(a, y); x.lineTo(Math.max(a, q), y); x.stroke(); } }
+    else if (style === 'dots') { const n = Math.max(8, Math.floor((b - a) / 11)); for (let i = 0; i <= n; i++) { const X = P.lerp(a, b, i / n); x.fillStyle = X <= px ? P.accent : rest; x.beginPath(); x.arc(X, y, X <= px ? 3.2 : 2.2, 0, 7); x.fill(); } }
+    else if (style === 'wave' && t && t.peaks) {
       const n = Math.min(t.peaks.length, Math.floor((b - a) / 4)), w = (b - a) / n; for (let i = 0; i < n; i++) { const v = t.peaks[Math.floor((i * t.peaks.length) / n)] / 255, hh = 3 + Math.pow(v, 1.3) * (H - 12), X = a + i * w; x.fillStyle = X + w / 2 < px ? P.accent : rest; x.beginPath(); x.roundRect ? x.roundRect(X + 0.5, y - hh / 2, Math.max(1.5, w - 1.5), hh, 2) : x.rect(X, y - hh / 2, w - 1.5, hh); x.fill(); }
     } else {
       const age = (now - ampAt) / 1000, A = mv && style !== 'line' ? amp * Math.exp(-age * 4.2) * side : 0, hum = mv && style !== 'line' ? P.level() * 5 : 0; if (Math.abs(A) > 0.25) alive = true;
@@ -122,13 +125,18 @@
     x.fillStyle = '#fff'; x.beginPath(); x.arc(px, y + (drag != null && style === 'string' && mv ? pull : 0), drag != null ? 10 : 6.5, 0, 7); x.fill(); return alive;
   }
   function paintVis() {
-    const kind = P.S.look.visual, [x, W, H] = P.fit(ui.vis); if (kind === 'off' || !E.meter || P.embed.t || NP.p < 0.6) return; E.meter.getByteFrequencyData(freq); const rgb = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb');
+    const kind = P.S.look.visual, [x, W, H] = P.fit(ui.vis); if (kind === 'off' || !E.meter || P.embed.t || NP.p < 0.6) return; if (kind === 'glow') { const v = P.level(), g = x.createRadialGradient(W / 2, H * 1.1, 0, W / 2, H * 1.1, Math.max(1, W * (0.35 + v * 0.55))), c = getComputedStyle(document.documentElement), k = 0.18 + v * 0.62; g.addColorStop(0, `rgba(${c.getPropertyValue('--accent-rgb')},${k})`); g.addColorStop(0.5, `rgba(${c.getPropertyValue('--accent2-rgb')},${k * 0.4})`); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, W, H); return; } E.meter.getByteFrequencyData(freq); const rgb = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb');
     if (kind === 'wave') { E.meter.getByteTimeDomainData(wave); for (const [k, al] of [[1, 0.5], [0.55, 0.25]]) { x.strokeStyle = `rgba(${rgb},${al})`; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= 160; i++) { const v = (wave[i * 6] - 128) / 128; x.lineTo((i / 160) * W, H * 0.55 + v * H * 0.6 * k * Math.sin((Math.PI * i) / 160)); } x.stroke(); } return; }
     const n = Math.min(72, Math.floor(W / 9)), w = W / n, bin = E.ctx.sampleRate / E.meter.fftSize;
     for (let i = 0; i < n; i++) { const f0 = 35 * Math.pow(380, i / n), f1 = 35 * Math.pow(380, (i + 1) / n); let m = 0; for (let k = Math.floor(f0 / bin); k <= Math.max(Math.floor(f0 / bin), Math.floor(f1 / bin)) && k < 2048; k++) m = Math.max(m, freq[k]); const v = Math.pow(m / 255, 1.8);
-      if (kind === 'dots') { x.fillStyle = `rgba(${rgb},${0.12 + v * 0.6})`; x.beginPath(); x.arc((i + 0.5) * w, H - 10 - v * H * 0.8, 1.5 + v * 3.5, 0, 7); x.fill(); } else { const g = x.createLinearGradient(0, H, 0, H - v * H); g.addColorStop(0, `rgba(${rgb},.3)`); g.addColorStop(1, `rgba(${rgb},.04)`); x.fillStyle = g; x.fillRect(i * w + 1, H - v * H, w - 2, v * H); } }
+      if (kind === 'mirror') { const hh = 2 + v * H * 0.8, i2 = n / 2; for (const X of [i2 + i / 2, i2 - (i + 1) / 2]) { x.fillStyle = `rgba(${rgb},${0.15 + v * 0.55})`; x.fillRect(X * w + 0.5, (H - hh) / 2, Math.max(1, w / 2 - 1), hh); } } else if (kind === 'dots') { x.fillStyle = `rgba(${rgb},${0.12 + v * 0.6})`; x.beginPath(); x.arc((i + 0.5) * w, H - 10 - v * H * 0.8, 1.5 + v * 3.5, 0, 7); x.fill(); } else { const g = x.createLinearGradient(0, H, 0, H - v * H); g.addColorStop(0, `rgba(${rgb},.3)`); g.addColorStop(1, `rgba(${rgb},.04)`); x.fillStyle = g; x.fillRect(i * w + 1, H - v * H, w - 2, v * H); } }
   }
-  const frame = (now) => { raf = 0; if (!$('#np').classList.contains('up') || document.hidden) return; const alive = paintSeek(now); if (P.motion() !== 'off') paintVis(); if ((Q.playing && P.motion() !== 'off') || alive || drag != null) kick(); };
+  const frame = (now) => { raf = 0; if (!$('#np').classList.contains('up') || document.hidden) return; const alive = paintSeek(now); if (P.motion() !== 'off') paintVis(); beat(); if ((Q.playing && P.motion() !== 'off') || alive || drag != null) kick(); };
+  const beat = () => { const c = ui.art.firstChild, on = P.S.look.coverMove === 'beat' && P.motion() !== 'off' && Q.playing && NP.p === 1; if (c && (on || c.style.scale)) c.style.scale = on ? (1 + P.level() * 0.07).toFixed(3) : ''; };
+  /* Keep the screen on, if asked for. The phone drops this by itself when the app is hidden */
+  let lock = null, asking = false;
+  const awake = async () => { const want = P.S.awake && NP.open && Q.playing && !document.hidden; if (!want) { if (lock) { lock.release().catch(() => {}); lock = null; } return; } if (lock || asking || !navigator.wakeLock) return; asking = true; try { const l = await navigator.wakeLock.request('screen'); lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } catch (e) { /* low battery or not allowed */ } asking = false; if (lock && !(P.S.awake && NP.open && Q.playing)) awake(); };
+  P.on('state awake np', awake); document.addEventListener('visibilitychange', awake);
   const kick = () => { if (!raf && ui.seek && $('#np').classList.contains('up')) raf = requestAnimationFrame(frame); };
   document.addEventListener('visibilitychange', () => kick());
 })(window.Pz = window.Pz || {});

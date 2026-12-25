@@ -27,7 +27,7 @@
     };
   };
   P.loadSettings = (raw) => {
-    P.S = merge(P.DEFAULTS, raw); P.S.eq = P.checkEq(P.S.eq);
+    P.S = merge(P.DEFAULTS, raw); P.S.eq = P.checkEq(P.S.eq); P.S.look = P.checkLook(P.S.look); P.S.themes = P.checkThemes(P.S.themes); if (!['library', 'discover', 'sound'].includes(P.S.start)) P.S.start = 'library';
     for (const k in P.S.userPresets) P.S.userPresets[k] = P.checkEq(P.S.userPresets[k]);
   };
   const saveNow = () => P.wiping ? Promise.resolve() : P.db.put({ kv: [['settings', P.S]] }).catch(saveFailed);

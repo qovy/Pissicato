@@ -8,6 +8,7 @@ Plain HTML, CSS and JavaScript: no build step, no framework, no server, no track
 - **Your music**: MP3, M4A, FLAC, OGG, Opus and WAV, stored on your device and playable offline. Reads titles, covers and lyrics from the files. (Which formats play depends on your browser.)
 - **Equaliser**: 5, 10, 15 or 31 bands, or free points you drag around. Draw on the curve, 23 presets, your own presets, headphone corrections (AutoEq `ParametricEQ.txt`), and a separate EQ per song.
 - **Effects**: bass, treble, warmth, stereo width, headphone blend, reverb with 5 rooms, circling "8D", loudness levelling, limiter, speed and pitch, song blending. One-tap scenes such as Slowed + reverb.
+- **Themes**: 16 ready-made ones, a random mixer, your own saved themes, and short codes to share them. Change colours, moving backgrounds or your own photo, fonts, the bottom bar, the player and the lists.
 - **Online music**: free full songs from Audius and Internet Archive (live concerts, small labels, old records), YouTube search with your own free Google key, plus links from YouTube, SoundCloud and Spotify, and your own Spotify account.
 - **Import and export**: playlists as M3U8, CSV or a ZIP with the songs inside; whole library in one ZIP.
 - **Look**: accent colours (or matched to the cover), backgrounds, glass, corners, text size, cover shape, visualiser, seek bar style, animation style.

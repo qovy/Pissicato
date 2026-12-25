@@ -3,10 +3,10 @@
   'use strict';
   const { $ } = P;
   P.buildNav();
-  await P.boot(); await P.restoreSession();
+  await P.boot(); await P.restoreSession(); await P.loadPhoto();
   P.applyLook(); P.engine.init(P.S.compat); P.applySound(); P.applyPlay();
   P.buildPlayer(); P.booted = true;
-  P.go('library'); if (!P.q.track()) P.paintAmbient(null); P.emit('queue');
+  P.go(P.S.start); if (!P.q.track()) P.paintAmbient(null); P.emit('queue');
   if (P.db.temporary) P.toast('This browser blocks storage, so songs are only kept until you close the page');
   if (await P.spotify.boot()) P.openSpotify();
   const sp = new URLSearchParams(location.search), shared = [sp.get('url'), sp.get('text'), sp.get('title')].find((x) => x && P.parseLink(x)); // shared from another app (Android)
