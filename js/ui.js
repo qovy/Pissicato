@@ -24,6 +24,7 @@
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), bright = ([r, g, b]) => (r * 299 + g * 587 + b * 114) / 1000, valid = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#ff7a59');
   P.lookColours = (l) => { const a = valid(l.accent === 'art' ? artColor : l.accent === 'custom' ? l.custom : P.ACCENTS[l.accent]); return [a, l.mix ? valid(l.custom2) : a]; };
   P.lookBase = (l) => { if (l.tone !== 'own') return P.TONES[l.tone] || P.TONES.graphite; const c = rgb(valid(l.bg)), k = Math.min(1, 34 / Math.max(1, bright(c))); return '#' + c.map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join(''); }; // never lighter than words can stand
+  P.isMoving = (l) => (l.moving === 'auto' ? l.motion === 'full' || (l.motion === 'auto' && !calm.matches) : l.moving === 'on');
   P.applyLook = () => {
     const l = P.S.look, [a, b] = P.lookColours(l), A = rgb(a), B = rgb(b), bg = P.lookBase(l), set = (k, v) => root.style.setProperty(k, v); P.accent = a;
     set('--accent', a); set('--accent2', b); set('--accent-rgb', A.join()); set('--accent2-rgb', B.join()); set('--on-accent', (bright(A) + bright(B)) / 2 > 140 ? '#111' : '#fff');
@@ -32,6 +33,7 @@
     for (const k of ['cover', 'tone', 'font', 'dock', 'mini', 'play', 'align', 'thumbs', 'tiles', 'dense', 'times']) root.dataset[k] = l[k];
     root.dataset.npback = l.npBack; root.dataset.covermove = l.coverMove; root.dataset.miniprev = l.miniPrev; root.dataset.backdrop = l.backdrop === 'photo' && !P.hasPhoto ? 'glow' : l.backdrop;
     root.dataset.motion = l.motion === 'auto' ? (calm.matches ? 'off' : 'full') : l.motion;
+    root.dataset.moving = P.isMoving(l); // your own choice wins over the phone's reduced motion setting
     $('meta[name=theme-color]').content = bg; P.emit('look');
   };
   calm.addEventListener('change', () => P.applyLook());

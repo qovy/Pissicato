@@ -62,7 +62,7 @@
     shuffle: false, repeat: 'none', audiusKey: '', youtubeKey: '', spotifyId: '',
     themes: {}, start: 'library', awake: false,
     look: {
-      accent: 'art', custom: '#ff7a59', mix: false, custom2: '#ff6fa5', tone: 'graphite', bg: '#101820', backdrop: 'glow', ambient: 70, dim: 55, photoBlur: 0, glass: 70,
+      accent: 'art', custom: '#ff7a59', mix: false, custom2: '#ff6fa5', tone: 'graphite', bg: '#101820', backdrop: 'glow', moving: 'auto', ambient: 70, dim: 55, photoBlur: 0, glass: 70,
       font: 'system', radius: 18, text: 100, soft: 68, motion: 'auto', dock: 'float', mini: 'card', miniPrev: false,
       cover: 'square', coverSize: 100, coverMove: 'grow', npBack: 'colour', play: 'white', align: 'left', seek: 'string', visual: 'bars', vis: 85, lyric: 100, thumbs: 'square', tiles: 'big', times: true, dense: false,
     },

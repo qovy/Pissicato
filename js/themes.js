@@ -7,7 +7,7 @@
   P.LOOK = {
     pick: {
       tone: ['graphite', 'midnight', 'pine', 'plum', 'black', 'wine', 'coffee', 'navy', 'slate', 'own'],
-      backdrop: ['glow', 'aurora', 'blend', 'stars', 'grid', 'photo', 'plain'], font: ['system', 'inter', 'rounded', 'serif', 'mono'],
+      backdrop: ['glow', 'aurora', 'blend', 'stars', 'grid', 'photo', 'plain'], moving: ['auto', 'on', 'off'], font: ['system', 'inter', 'rounded', 'serif', 'mono'],
       dock: ['float', 'bar', 'icons'], mini: ['card', 'pill'], motion: ['auto', 'full', 'calm', 'off'],
       cover: ['square', 'soft', 'sharp', 'circle', 'vinyl'], coverMove: ['grow', 'beat', 'still'], npBack: ['colour', 'cover', 'theme'],
       play: ['white', 'accent', 'ring'], align: ['left', 'centre'], seek: ['string', 'wave', 'line', 'bar', 'dots'], visual: ['bars', 'mirror', 'wave', 'dots', 'glow', 'off'],
@@ -17,7 +17,7 @@
     colour: ['custom', 'custom2', 'bg'], flag: ['mix', 'dense', 'times', 'miniPrev'],
   };
   /* These belong to the person, not to a theme, so a theme never changes them */
-  const PERSONAL = ['text', 'motion', 'dense', 'times', 'soft', 'lyric', 'thumbs', 'tiles', 'miniPrev'];
+  const PERSONAL = ['text', 'motion', 'moving', 'dense', 'times', 'soft', 'lyric', 'thumbs', 'tiles', 'miniPrev'];
   const isColour = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
   P.checkLook = (x) => {
     const L = P.LOOK, out = P.clone(D); if (!x || typeof x !== 'object') return out;

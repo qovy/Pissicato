@@ -2,7 +2,7 @@
 (function (P) {
   'use strict';
   const { h, icon } = P;
-  P.VERSION = '1.3.0';
+  P.VERSION = '1.3.1';
   P.views.settings = () => {
     const S = P.S;
     const use = h('small', {}, 'Checking…'); (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve({})).then((e) => { use.textContent = P.db.temporary ? 'This browser blocks storage, so songs are lost when you close the page' : `${P.plural(P.tracks.size, 'song')}, ${P.bytes([...P.tracks.values()].reduce((a, t) => a + t.size, 0))} of music` + (e.quota ? `. Up to ${P.bytes(e.quota - e.usage)} free for this app` : ''); }, () => {});
